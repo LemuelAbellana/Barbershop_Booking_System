@@ -1,0 +1,4 @@
+{
+  "entry": ["components/ui/**/*.tsx"],
+  "ignore": [".claude/**"]
+}
