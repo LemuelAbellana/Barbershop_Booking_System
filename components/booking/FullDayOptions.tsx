@@ -11,6 +11,7 @@ import { WaitlistDialog } from "./WaitlistDialog";
 
 interface FullDayOptionsProps {
   serviceId: string;
+  canWait: boolean;
   /** "any" or a barber id. */
   barberId: string;
   barberName?: string;
@@ -27,6 +28,7 @@ interface FullDayOptionsProps {
 /** A day with no times: the same time with any barber, then the next date, then waitlist or call. */
 export function FullDayOptions({
   serviceId,
+  canWait,
   barberId,
   barberName,
   day,
@@ -85,11 +87,15 @@ export function FullDayOptions({
         ) : null}
         {day.status === "full" ? (
           <li className="flex flex-wrap items-center gap-2">
-            <WaitlistDialog
-              serviceId={serviceId}
-              barberId={barberId}
-              date={day.date}
-            />
+            {canWait ? (
+              <WaitlistDialog
+                // A new day or barber is a new signup, not the last "You're on the waitlist".
+                key={`${day.date}-${barberId}`}
+                serviceId={serviceId}
+                barberId={barberId}
+                date={day.date}
+              />
+            ) : null}
             <a
               href={shop.contact.phoneHref}
               className={cn(

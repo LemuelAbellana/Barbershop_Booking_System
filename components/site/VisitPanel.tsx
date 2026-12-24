@@ -5,9 +5,11 @@ import { shop } from "@/config/shop";
 import { LinkButton } from "./LinkButton";
 import { OpenNowBadge } from "./OpenNowBadge";
 import { PhotoPlaceholder } from "./PhotoPlaceholder";
+import { getSiteData } from "./siteData";
 
 /** Map placeholder, address, phone and today's open status. The full hours table lives in the footer. Shared by the home page and /visit. */
-export function VisitPanel() {
+export async function VisitPanel() {
+  const { opening } = await getSiteData();
   return (
     <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
       <div className="flex flex-col gap-4">
@@ -40,7 +42,7 @@ export function VisitPanel() {
           </a>
         </address>
         <div className="flex flex-col items-start gap-1">
-          <OpenNowBadge />
+          <OpenNowBadge {...opening} />
           <a
             href="#footer-hours"
             className="inline-flex min-h-11 items-center underline underline-offset-4"

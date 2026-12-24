@@ -8,9 +8,10 @@ export const forgetEntry = () => localStorage.removeItem(KEY);
 
 /** Browser only: reads the queue and which entry, if any, belongs to this visitor. */
 export async function loadQueue() {
-  const queue = await data.getQueue();
   const stored = localStorage.getItem(KEY);
-  const mineId = queue.find((e) => e.id === stored)?.id ?? null;
+  // Sent only when there is one: every other id comes back masked.
+  const queue = await (stored ? data.getQueue(stored) : data.getQueue());
+  const mineId = queue.entries.find((e) => e.id === stored)?.id ?? null;
   if (stored && !mineId) forgetEntry();
-  return { queue, mineId };
+  return { ...queue, mineId };
 }

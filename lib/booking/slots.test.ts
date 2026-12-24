@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { shop } from "@/config/shop";
 import { getAvailability } from "@/lib/booking/slots";
-import type { Barber, Booking, DayAvailability, Service } from "@/lib/types";
+import type {
+  Barber,
+  Booking,
+  DayAvailability,
+  Service,
+  TimeOff,
+} from "@/lib/types";
 
 const SAT = "2026-12-26"; // a Saturday: open 09:00 to 20:00
 const SUN = "2026-12-27"; // open 10:00 to 18:00
@@ -55,6 +61,7 @@ function day(
     barbers?: Barber[];
     barberId?: string;
     bookings?: Booking[];
+    timeOff?: TimeOff[];
     date?: string;
     now?: Date;
     excludeBookingId?: string;
@@ -65,6 +72,7 @@ function day(
     barbers: over.barbers ?? [A, B],
     hours: shop.hours,
     bookings: over.bookings ?? [],
+    timeOff: over.timeOff ?? [],
     barberId: over.barberId ?? "any",
     from: over.date ?? SAT,
     days: 1,
@@ -191,6 +199,15 @@ describe("getAvailability", () => {
     expect(d.slots).toEqual([]);
   });
 
+  it("hides a barber on a day off and closes the day when the shop is off", () => {
+    const off = (barberId: string): TimeOff => ({ id: 1, barberId, date: SAT });
+    const ids = new Set(
+      day({ timeOff: [off("a")] })?.slots.flatMap((s) => s.barberIds),
+    );
+    expect([...ids]).toEqual(["b"]);
+    expect(day({ timeOff: [off("shop")] })?.status).toBe("closed");
+  });
+
   it("marks a closed day", () => {
     const [d] = getAvailability({
       service: service(30),
@@ -199,6 +216,7 @@ describe("getAvailability", () => {
         h.day === 6 ? { day: 6, closed: true as const } : h,
       ),
       bookings: [],
+      timeOff: [],
       barberId: "any",
       from: SAT,
       days: 1,
@@ -213,6 +231,7 @@ describe("getAvailability", () => {
       barbers: [A],
       hours: shop.hours,
       bookings: [],
+      timeOff: [],
       barberId: "a",
       from: SAT,
       days: 14,

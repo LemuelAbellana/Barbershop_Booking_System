@@ -1,116 +1,141 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 
-import { EmptyState } from "@/components/site/EmptyState";
-import { LinkButton } from "@/components/site/LinkButton";
 import { Button } from "@/components/ui/button";
 import { data } from "@/lib/data";
 import { formatDuration } from "@/lib/format";
-import { ErrorState } from "./ErrorState";
-import { ListSkeleton } from "./ListSkeleton";
-import { useLoad } from "@/components/data/useLoad";
+import type { Barber, QueueEntry, QueueState, Service } from "@/lib/types";
+import { CallLink } from "./CallLink";
+import { EmptyNote } from "./EmptyNote";
+import { messageOf } from "./toastError";
 
-async function loadQueue() {
-  const [queue, services] = await Promise.all([
-    data.getQueue(),
-    data.getServices(),
-  ]);
-  return { queue, services };
+interface QueuePanelProps {
+  queue: QueueState;
+  barbers: Barber[];
+  services: Service[];
+  /** Serving puts a booking on the day, so the whole page loads again. */
+  onChanged: () => void;
 }
 
-/** Today's walk-in queue. Serving and removing both take the person off the list. */
-export function QueuePanel() {
-  const { data: state, error, reload, retry } = useLoad(loadQueue);
+export function QueuePanel({
+  queue,
+  barbers,
+  services,
+  onChanged,
+}: QueuePanelProps) {
   const [busyId, setBusyId] = useState<string>();
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<{ id: string; text: string }>();
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  async function takeOff(id: string) {
+  async function act(id: string, action: () => Promise<string>) {
     setBusyId(id);
     setProblem(undefined);
     try {
-      await data.removeFromQueue(id);
-      reload();
-    } catch {
-      setProblem("We couldn't update the queue. Try again.");
+      toast.success(await action());
+      heading.current?.focus();
+      onChanged();
+    } catch (error) {
+      setProblem({ id, text: messageOf(error) });
     } finally {
       setBusyId(undefined);
     }
   }
 
+  const serve = (entry: QueueEntry) =>
+    act(entry.id, async () => {
+      const booking = await data.serveWalkIn(entry.id);
+      const barber = barbers.find((b) => b.id === booking.barberId);
+      return `${entry.name} is with ${barber?.name ?? "a barber"}.`;
+    });
+
+  const remove = (entry: QueueEntry) =>
+    act(entry.id, async () => {
+      await data.removeFromQueue(entry.id);
+      return `${entry.name} is off the queue.`;
+    });
+
   return (
     <section aria-labelledby="queue-heading" data-slot="admin-queue-panel">
-      <h2 id="queue-heading" className="mb-3 text-lg">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        id="queue-heading"
+        className="mb-1 text-xl"
+      >
         Walk-in queue
       </h2>
-      {error ? (
-        <ErrorState message={error} onRetry={retry} />
-      ) : !state ? (
-        <ListSkeleton rows={3} />
-      ) : state.queue.length === 0 ? (
-        <EmptyState
-          title="Nobody is waiting."
-          actions={
-            <LinkButton href="/queue" variant="outline">
-              Open the public queue page
-            </LinkButton>
-          }
-        >
-          Walk-ins join from the queue page and show up here.
-        </EmptyState>
+      <p className="mb-3 text-sm text-muted-foreground">
+        {queue.newcomerWaitMin === 0
+          ? "Someone joining now would be next."
+          : `Someone joining now would wait about ${formatDuration(queue.newcomerWaitMin)}.`}
+      </p>
+      {queue.entries.length === 0 ? (
+        <EmptyNote title="Nobody is waiting.">
+          Walk-ins join from the{" "}
+          <Link
+            href="/queue"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            public queue page
+          </Link>
+          .
+        </EmptyNote>
       ) : (
-        <>
-          {problem ? (
-            <p role="alert" className="mb-3 text-sm font-medium">
-              {problem}
-            </p>
-          ) : null}
-          <ol className="grid gap-3">
-            {state.queue.map((entry, index) => {
-              const service = state.services.find(
-                (s) => s.id === entry.serviceId,
-              );
-              return (
-                <li
-                  key={entry.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-input p-4"
+        <ol className="divide-y border-y">
+          {queue.entries.map((entry, index) => (
+            <li
+              key={entry.id}
+              className="grid gap-x-4 gap-y-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center"
+            >
+              <div className="min-w-0">
+                <p className="font-medium">
+                  <span className="tabular-nums">{index + 1}.</span>{" "}
+                  {entry.name}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {services.find((s) => s.id === entry.serviceId)?.name ??
+                    "Service"}
+                  {" · "}
+                  {entry.estimatedWaitMin === 0
+                    ? "next up"
+                    : `about ${formatDuration(entry.estimatedWaitMin)} wait`}
+                </p>
+                <CallLink phone={entry.phone} className="text-sm" />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant={index === 0 ? "default" : "outline"}
+                  className="h-11 min-w-20 border-input px-4"
+                  disabled={busyId !== undefined}
+                  onClick={() => serve(entry)}
                 >
-                  <div className="min-w-0">
-                    <p className="font-medium">
-                      <span className="tabular-nums">{index + 1}.</span>{" "}
-                      {entry.name}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {service?.name ?? "Service"} ·{" "}
-                      {entry.estimatedWaitMin === 0
-                        ? "next up"
-                        : `about ${formatDuration(entry.estimatedWaitMin)} wait`}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      className="h-11 px-4"
-                      disabled={busyId === entry.id}
-                      onClick={() => takeOff(entry.id)}
-                    >
-                      Serve
-                      <span className="sr-only"> {entry.name}</span>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-11 border-input px-4"
-                      disabled={busyId === entry.id}
-                      onClick={() => takeOff(entry.id)}
-                    >
-                      Remove
-                      <span className="sr-only"> {entry.name}</span>
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </>
+                  Serve
+                  <span className="sr-only">, {entry.name}</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-11 border-input px-4"
+                  disabled={busyId !== undefined}
+                  onClick={() => remove(entry)}
+                >
+                  Remove
+                  <span className="sr-only">, {entry.name}</span>
+                </Button>
+              </div>
+              {problem?.id === entry.id ? (
+                <p
+                  role="alert"
+                  className="rounded-lg border-2 border-foreground p-3 text-sm font-medium sm:col-span-2"
+                >
+                  {problem.text}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ol>
       )}
     </section>
   );

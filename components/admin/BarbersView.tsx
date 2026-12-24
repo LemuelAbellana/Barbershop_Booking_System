@@ -5,7 +5,8 @@ import { StarIcon } from "lucide-react";
 import { PhotoPlaceholder } from "@/components/site/PhotoPlaceholder";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { data } from "@/lib/data";
-import { formatTime } from "@/lib/format";
+import { formatRating, formatTime } from "@/lib/format";
+import { type Barber, onMenu } from "@/lib/types";
 import { EmptyNote } from "./EmptyNote";
 import { ErrorState } from "./ErrorState";
 import { ListSkeleton } from "./ListSkeleton";
@@ -32,12 +33,16 @@ const loadBarbers = async () => {
 
 export function BarbersView() {
   const { data: loaded, error, retry } = useLoad(loadBarbers);
+  const doneBy = (barber: Barber) =>
+    onMenu(loaded?.services ?? []).filter((s) =>
+      barber.serviceIds.includes(s.id),
+    );
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title="Barbers"
-        description="Profiles, what each barber does and the days they work. Read only for now."
+        description="Profiles, what each barber does and the days they work. Change who does what under Services."
       />
       {error ? (
         <ErrorState message={error} onRetry={retry} />
@@ -65,7 +70,7 @@ export function BarbersView() {
                   <p className="flex items-center gap-1.5">
                     <StarIcon aria-hidden className="size-4" />
                     <span className="font-medium">
-                      {barber.rating.toFixed(1)}
+                      {formatRating(barber.rating)}
                     </span>
                     <span className="text-muted-foreground">
                       from {barber.reviewCount} reviews
@@ -74,12 +79,12 @@ export function BarbersView() {
                   <div>
                     <h3 className="mb-1 text-sm">Does</h3>
                     <ul className="flex flex-wrap gap-1.5">
-                      {barber.serviceIds.map((id) => (
+                      {doneBy(barber).map(({ id, name }) => (
                         <li
                           key={id}
                           className="rounded-full border border-input px-2.5 py-1 text-xs"
                         >
-                          {loaded.services.find((s) => s.id === id)?.name}
+                          {name}
                         </li>
                       ))}
                     </ul>

@@ -13,9 +13,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shop } from "@/config/shop";
 import { useCheckDraw } from "@/lib/motion/useCheckDraw";
+import { addDays, formatPhone, toShopDate } from "@/lib/format";
 import type { Booking } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { BookingDetails } from "./BookingDetails";
+import { BookingDetails, BookingWhen } from "./BookingDetails";
+import { closedNote, hourCount } from "./booking-status";
 import { calendarEvent, googleCalendarUrl, icsFile } from "./calendar-links";
 import { saveDetails } from "./saved-details";
 import { useCancellationHours } from "./useCancellationHours";
@@ -93,7 +95,9 @@ function Confirmed({
   const event = calendarEvent(booking, serviceName, barberName);
   const firstName = booking.customerName.split(" ")[0];
   const cancellationHours = useCancellationHours();
-  const isCancelled = booking.status === "cancelled";
+  const [now] = useState(() => new Date());
+  // Revisiting the page later must not say "You're booked" for a visit that is over.
+  const closed = closedNote(booking, now);
 
   const downloadIcs = () => {
     const url = URL.createObjectURL(
@@ -109,7 +113,7 @@ function Confirmed({
   return (
     <div className="grid gap-6">
       <div className="grid gap-4">
-        {isCancelled ? null : (
+        {closed ? null : (
           <div
             ref={check}
             data-animate="booking-check"
@@ -123,10 +127,22 @@ function Confirmed({
           tabIndex={-1}
           className="text-3xl outline-none sm:text-4xl"
         >
-          {isCancelled
-            ? "This booking is cancelled"
-            : `You're booked, ${firstName}`}
+          {closed ? closed.title : `You're booked, ${firstName}`}
         </h1>
+        {closed ? (
+          <p>{closed.text}</p>
+        ) : (
+          <>
+            <BookingWhen booking={booking} className="text-2xl" />
+            <p className="text-lg">
+              A text with a link to change or cancel is on its way to{" "}
+              <span className="font-semibold whitespace-nowrap">
+                {formatPhone(booking.phone)}
+              </span>
+              .
+            </p>
+          </>
+        )}
       </div>
 
       <BookingDetails
@@ -135,9 +151,9 @@ function Confirmed({
         barberName={barberName}
       />
 
-      {isCancelled ? (
+      {closed ? (
         <Link href="/book" className={cn(buttonVariants(), "h-12 text-base")}>
-          Book a haircut
+          Book again
         </Link>
       ) : (
         <>
@@ -170,8 +186,11 @@ function Confirmed({
           </div>
 
           <p className="text-sm text-muted-foreground">
-            You&apos;ll get a text reminder the day before. Free cancellation up
-            to {cancellationHours} hours before.
+            {/* A booking for today or tomorrow has no "day before" left. */}
+            {booking.date > addDays(toShopDate(now), 1)
+              ? "We'll text you a reminder the day before. "
+              : null}
+            Free cancellation up to {hourCount(cancellationHours)} before.
           </p>
 
           <div className="border-t pt-6">

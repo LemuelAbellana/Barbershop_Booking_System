@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Walk-in queue" };
 
 export default async function QueuePage() {
   if (!shop.features.walkInQueue) notFound();
-  const { services } = await getSiteData();
+  const { services, opening } = await getSiteData();
 
   return (
     <MotionRoot>
@@ -20,7 +20,7 @@ export default async function QueuePage() {
         to your turn.
       </PageHeader>
       <div className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 md:pb-24 lg:px-8">
-        <QueueView services={services} />
+        <QueueView services={services} opening={opening} />
       </div>
     </MotionRoot>
   );

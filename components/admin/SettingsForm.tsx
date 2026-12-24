@@ -105,8 +105,9 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
           Allow deposits on services
         </label>
         <p id="deposit-help" className="text-sm text-muted-foreground">
-          Customers pay at the shop for now. Turning this on lets you mark
-          services as deposit required.
+          A note for yourself only: it lets you mark services as deposit
+          required. The site can&apos;t take payments yet, and clients still
+          read &quot;No deposit&quot;.
         </p>
       </div>
 

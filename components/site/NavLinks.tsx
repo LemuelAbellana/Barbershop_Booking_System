@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,13 +14,28 @@ interface NavLinksProps {
   onNavigate?: () => void;
 }
 
-export function NavLinks({
+/**
+ * The address is unknown while the server rebuilds a page like /barbers/[slug], for example after the owner changes
+ * the shop. Without the fallback that page crashes instead of showing the links without an underline.
+ */
+export function NavLinks(props: NavLinksProps) {
+  return (
+    <Suspense fallback={<LinkList {...props} pathname="" />}>
+      <CurrentLinkList {...props} />
+    </Suspense>
+  );
+}
+
+function CurrentLinkList(props: NavLinksProps) {
+  return <LinkList {...props} pathname={usePathname()} />;
+}
+
+function LinkList({
   className,
   linkClassName,
   onNavigate,
-}: NavLinksProps) {
-  const pathname = usePathname();
-
+  pathname,
+}: NavLinksProps & { pathname: string }) {
   return (
     <ul className={className}>
       {navItems.map(({ href, label }) => {

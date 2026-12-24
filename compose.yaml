@@ -1,0 +1,19 @@
+# Local database for development. Production uses any hosted Postgres through DATABASE_URL.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  db:

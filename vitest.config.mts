@@ -10,5 +10,9 @@ export default defineConfig({
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules", ".next"],
     passWithNoTests: true,
+    // Starting the in-memory Postgres takes seconds.
+    hookTimeout: 60_000,
+    // Long click-through tests need more than 5 seconds on a busy computer.
+    testTimeout: 20_000,
   },
 });

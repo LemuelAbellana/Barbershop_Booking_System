@@ -15,17 +15,19 @@ import type {
   DayHours,
   Service,
   Slot,
+  TimeOff,
 } from "@/lib/types";
 
 /** Start times sit on a half-hour grid. */
 const SLOT_STEP_MIN = 30;
-const LUNCH_MIN = 60;
+export const LUNCH_MIN = 60;
 
 export interface AvailabilityParams {
   service: Service;
   barbers: Barber[];
   hours: DayHours[];
   bookings: Booking[];
+  timeOff: TimeOff[];
   barberId: string | "any";
   /** First day, shop-local "YYYY-MM-DD". */
   from: string;
@@ -46,14 +48,27 @@ export function hoursFor(
 const overlaps = (aStart: number, aEnd: number, bStart: number, bEnd: number) =>
   aStart < bEnd && bStart < aEnd;
 
-function isBarberFree(
+/** On shift that day: not their weekly day off, and no time off for them or the whole shop. */
+export const isWorking = (barber: Barber, date: string, timeOff: TimeOff[]) =>
+  !barber.daysOff.includes(weekdayOf(date)) &&
+  !timeOff.some(
+    (t) =>
+      t.date === date && (t.barberId === "shop" || t.barberId === barber.id),
+  );
+
+/** `start` and `end` are minutes after midnight. */
+export function isBarberFree(
   barber: Barber,
   date: string,
   start: number,
   end: number,
-  bookings: Booking[],
+  bookings: Pick<
+    Booking,
+    "barberId" | "date" | "time" | "durationMin" | "status"
+  >[],
+  timeOff: TimeOff[],
 ): boolean {
-  if (barber.daysOff.includes(weekdayOf(date))) return false;
+  if (!isWorking(barber, date, timeOff)) return false;
   const lunch = minutesOf(barber.lunchStart);
   if (overlaps(start, end, lunch, lunch + LUNCH_MIN)) return false;
   return !bookings.some((b) => {
@@ -69,7 +84,10 @@ function availabilityForDay(
   date: string,
 ): DayAvailability {
   const range = hoursFor(p.hours, weekdayOf(date));
-  if (!range) return { date, status: "closed", slots: [] };
+  const isShopOff = p.timeOff.some(
+    (t) => t.date === date && t.barberId === "shop",
+  );
+  if (!range || isShopOff) return { date, status: "closed", slots: [] };
   if (date < toShopDate(p.now)) return { date, status: "full", slots: [] };
 
   const asked =
@@ -91,7 +109,7 @@ function availabilityForDay(
     if (start <= nowMin) continue;
     const end = start + p.service.durationMin;
     const barberIds = eligible
-      .filter((b) => isBarberFree(b, date, start, end, p.bookings))
+      .filter((b) => isBarberFree(b, date, start, end, p.bookings, p.timeOff))
       .map((b) => b.id);
     if (barberIds.length > 0) slots.push({ time: timeOf(start), barberIds });
   }

@@ -10,6 +10,7 @@ import { BookingError, data } from "@/lib/data";
 import type { Details } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DetailsForm } from "./DetailsForm";
+import { clearDraft } from "./saved-details";
 
 interface DetailsStepProps {
   serviceId: string;
@@ -45,12 +46,13 @@ export function DetailsStep({
         ...details,
       });
       setIsLocked(true);
+      clearDraft();
       router.replace(`/book/confirmed?id=${booking.id}`);
     } catch (error) {
       setProblem(
         error instanceof Error
           ? error
-          : new Error("Something broke. Try again."),
+          : new Error("We couldn't book that. Try again or call the shop."),
       );
     }
   };

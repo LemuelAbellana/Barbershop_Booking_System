@@ -6,16 +6,14 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shop } from "@/config/shop";
-import { BookingError, data } from "@/lib/data";
-import { formatDateLong, formatTime } from "@/lib/format";
-import type { Barber, Booking } from "@/lib/types";
+import { formatDate, formatDateLong, formatTime } from "@/lib/format";
+import type { Barber, Booking, Service } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { BookingDetails } from "./BookingDetails";
-import { NextButton, SummaryBar } from "./BookingSummary";
+import { BookingDetails, BookingWhen } from "./BookingDetails";
+import { closedNote } from "./booking-status";
 import { CancelDialog } from "./CancelDialog";
-import { DateTimeStep } from "./DateTimeStep";
+import { RescheduleBooking } from "./RescheduleBooking";
 import { ListSkeleton, StateMessage } from "./StateMessage";
-import { useAvailability } from "./useAvailability";
 import { barberNameOf, useBookingView } from "./useBookingView";
 
 const linkButton = cn(
@@ -55,14 +53,13 @@ export function ManageBooking({ id }: { id: string }) {
             </>
           }
         >
-          Check the link from your confirmation. Bookings are saved on the
-          device you booked with.
+          Open the full link from our text. If it still doesn&apos;t work, call
+          us.
         </StateMessage>
       ) : (
         <Manage
           loaded={view.data.booking}
-          serviceId={view.data.service?.id}
-          serviceName={view.data.service?.name ?? "Haircut"}
+          service={view.data.service}
           barbers={view.data.barbers}
         />
       )}
@@ -72,29 +69,34 @@ export function ManageBooking({ id }: { id: string }) {
 
 interface ManageProps {
   loaded: Booking;
-  serviceId: string | undefined;
-  serviceName: string;
+  service: Service | undefined;
   barbers: Barber[];
 }
 
-function Manage({ loaded, serviceId, serviceName, barbers }: ManageProps) {
+function Manage({ loaded, service, barbers }: ManageProps) {
+  const serviceName = service?.name ?? "Haircut";
   const [updated, setUpdated] = useState<Booking>();
   const [notice, setNotice] = useState<string>();
   const [isRescheduling, setIsRescheduling] = useState(false);
+  const [now] = useState(() => new Date());
   const booking = updated ?? loaded;
+  const barberName = barberNameOf({ booking, barbers });
+  const closed = closedNote(booking, now);
+  const needsNewTime = !closed && booking.needsNewTime;
   const heading = useRef<HTMLHeadingElement>(null);
 
+  // Also after cancelling: the button that had focus is gone.
   useEffect(() => {
     if (!isRescheduling) heading.current?.focus();
-  }, [isRescheduling]);
-  const isActive = booking.status === "confirmed";
+  }, [isRescheduling, booking.status]);
 
-  if (isRescheduling && serviceId)
+  if (isRescheduling && service)
     return (
-      <Reschedule
+      <RescheduleBooking
         booking={booking}
-        serviceId={serviceId}
-        barberName={barberNameOf({ booking, barbers })}
+        service={service}
+        barber={barbers.find((b) => b.id === booking.barberId)}
+        barberName={barberName}
         onDone={(moved) => {
           setUpdated(moved);
           setNotice(
@@ -123,32 +125,56 @@ function Manage({ loaded, serviceId, serviceName, barbers }: ManageProps) {
           {notice}
         </p>
       ) : null}
-      {booking.status === "cancelled" ? (
-        <p
-          role="status"
-          className="rounded-xl border border-foreground p-4 font-medium"
-        >
-          This booking is cancelled.
-        </p>
+      {closed ? (
+        <div role="status" className="rounded-xl border border-foreground p-4">
+          <p className="font-semibold">{closed.title}.</p>
+          <p>{closed.text}</p>
+        </div>
       ) : null}
 
-      <BookingDetails
-        booking={booking}
-        serviceName={serviceName}
-        barberName={barberNameOf({ booking, barbers })}
-      />
+      {needsNewTime ? (
+        <div
+          role="status"
+          className="rounded-xl border-2 border-foreground p-4"
+        >
+          <p className="font-semibold">
+            Sorry, we can&apos;t take you on {formatDate(booking.date)}.
+          </p>
+          <p>Pick a new time below, or cancel the booking.</p>
+        </div>
+      ) : null}
 
-      {isActive ? (
+      <div className="grid gap-1">
+        <BookingWhen
+          booking={booking}
+          className={cn(
+            (booking.status === "cancelled" || needsNewTime) && "line-through",
+          )}
+        />
+        <p className="text-lg">
+          {serviceName} with {barberName}
+        </p>
+      </div>
+
+      {/* Above the details, so someone arriving from a text sees them without scrolling. */}
+      {closed ? (
+        <Link
+          href={`/book?service=${booking.serviceId}&barber=${booking.barberId}`}
+          className={cn(buttonVariants(), "h-12 text-base")}
+        >
+          Book again
+        </Link>
+      ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           <Button
             className="h-12 text-base"
-            disabled={!serviceId}
+            disabled={!service}
             onClick={() => {
               setNotice(undefined);
               setIsRescheduling(true);
             }}
           >
-            Reschedule booking
+            {needsNewTime ? "Pick a new time" : "Reschedule booking"}
           </Button>
           <CancelDialog
             booking={booking}
@@ -158,11 +184,13 @@ function Manage({ loaded, serviceId, serviceName, barbers }: ManageProps) {
             }}
           />
         </div>
-      ) : (
-        <Link href="/book" className={cn(buttonVariants(), "h-12 text-base")}>
-          Book a haircut
-        </Link>
       )}
+
+      <BookingDetails
+        booking={booking}
+        serviceName={serviceName}
+        barberName={barberName}
+      />
 
       <section
         aria-labelledby="contact-heading"
@@ -188,89 +216,6 @@ function Manage({ loaded, serviceId, serviceName, barbers }: ManageProps) {
           </a>
         </div>
       </section>
-    </div>
-  );
-}
-
-interface RescheduleProps {
-  booking: Booking;
-  serviceId: string;
-  barberName: string;
-  onDone: (moved: Booking) => void;
-  onKeep: () => void;
-}
-
-function Reschedule({
-  booking,
-  serviceId,
-  barberName,
-  onDone,
-  onKeep,
-}: RescheduleProps) {
-  const availability = useAvailability(serviceId, booking.id);
-  const [barberId, setBarberId] = useState(booking.barberId);
-  const [pick, setPick] = useState<{ date: string; time?: string }>();
-  const [isSaving, setIsSaving] = useState(false);
-  const [problem, setProblem] = useState<string>();
-
-  const save = async (choice: { date: string; time: string }) => {
-    setIsSaving(true);
-    setProblem(undefined);
-    try {
-      onDone(await data.rescheduleBooking(booking.id, { barberId, ...choice }));
-    } catch (error) {
-      setProblem(
-        error instanceof BookingError || error instanceof Error
-          ? error.message
-          : "We couldn't move your booking. Try again.",
-      );
-      setIsSaving(false);
-    }
-  };
-
-  const chosen = pick?.time ? { date: pick.date, time: pick.time } : undefined;
-  const action = {
-    label: isSaving ? "Moving booking…" : "Confirm new time",
-    isDisabled: !chosen || isSaving,
-    onNext: () => chosen && save(chosen),
-  };
-  const line = chosen
-    ? `Move to ${formatDateLong(chosen.date)}, ${formatTime(chosen.time)}`
-    : "Pick a new time.";
-
-  return (
-    <div className="grid gap-6">
-      <h1 className="text-3xl">Pick a new time</h1>
-      <DateTimeStep
-        availability={availability}
-        serviceId={serviceId}
-        barberId={barberId}
-        barberName={barberName}
-        date={pick?.date}
-        time={pick?.time}
-        onSelect={(next, options) => {
-          setPick(next);
-          if (options?.advance && next.time)
-            void save({ date: next.date, time: next.time });
-        }}
-        onAnyBarber={() => setBarberId("any")}
-      />
-      {problem ? (
-        <p role="alert" className="font-medium">
-          {problem}
-        </p>
-      ) : null}
-      <div className="hidden gap-2 lg:grid">
-        <NextButton {...action} />
-      </div>
-      <Button
-        variant="outline"
-        className="h-11 border-input px-4"
-        onClick={onKeep}
-      >
-        Keep my current time
-      </Button>
-      <SummaryBar line={line} action={action} />
     </div>
   );
 }

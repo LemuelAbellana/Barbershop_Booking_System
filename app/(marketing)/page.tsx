@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { MotionRoot } from "@/components/motion/MotionRoot";
 import { BarberCard } from "@/components/site/BarberCard";
@@ -20,11 +21,21 @@ export const metadata: Metadata = {
   title: { absolute: `${shop.name} · ${shop.tagline}` },
 };
 
+const PROMISES = [
+  "A text confirms your booking, with a link to change or cancel.",
+  "We remind you the day before.",
+  "No account needed.",
+];
+
 export default async function HomePage() {
-  const { services, barbers, reviews } = await getSiteData();
+  const { services, barbers, reviews, opening } = await getSiteData();
   const popular = services.filter((s) => s.isPopular);
   const preview = (popular.length >= 4 ? popular : services).slice(0, 6);
-  const fromPrice = Math.min(...services.map((s) => s.price));
+  // "Cuts from" means a haircut, not the cheapest extra on the menu.
+  const cuts = services.filter((s) => s.category === "Haircuts");
+  const fromPrice = Math.min(
+    ...(cuts.length > 0 ? cuts : services).map((s) => s.price),
+  );
   const reviewCount = barbers.reduce((sum, b) => sum + b.reviewCount, 0);
   const averageRating =
     barbers.reduce((sum, b) => sum + b.rating * b.reviewCount, 0) / reviewCount;
@@ -36,7 +47,7 @@ export default async function HomePage() {
         className="mx-auto grid w-full max-w-6xl gap-10 overflow-hidden px-4 py-12 sm:px-6 md:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:px-8"
       >
         <div className="flex flex-col items-start gap-6">
-          <OpenNowBadge className="lg:hidden" />
+          <OpenNowBadge {...opening} className="lg:hidden" />
           <h1
             id="hero-title"
             aria-label={shop.name}
@@ -72,11 +83,34 @@ export default async function HomePage() {
               See the menu
             </LinkButton>
           </div>
+          <ul
+            className="hero-fade grid gap-2"
+            style={{ animationDelay: "500ms" }}
+          >
+            {PROMISES.map((line) => (
+              <li key={line} className="flex items-start gap-3">
+                <span
+                  aria-hidden
+                  className="mt-1 h-4 w-0.5 shrink-0 -skew-x-[25deg] bg-foreground"
+                />
+                {line}
+              </li>
+            ))}
+          </ul>
+          {shop.features.walkInQueue ? (
+            <Link
+              href="/queue"
+              className="hero-fade inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+              style={{ animationDelay: "500ms" }}
+            >
+              No booking? Join the walk-in queue
+            </Link>
+          ) : null}
         </div>
         <PhotoPlaceholder
           alt={`Inside ${shop.name} (placeholder photo)`}
-          ratio="1 / 1"
-          className="grayscale [clip-path:polygon(14%_0,100%_0,100%_100%,0_100%)]"
+          ratio="4 / 3"
+          className="grayscale [clip-path:polygon(14%_0,100%_0,100%_100%,0_100%)] lg:aspect-square!"
         />
       </section>
 

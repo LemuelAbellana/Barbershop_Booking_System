@@ -1,8 +1,10 @@
+import { ArrowRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { shop } from "@/config/shop";
 import {
+  formatDate,
   formatDateLong,
   formatDuration,
   formatPrice,
@@ -18,17 +20,29 @@ export interface Choice {
   time?: string;
 }
 
-/** One line for the mobile bar, like "Regular Haircut · Any barber · ₱100 · 30 min". */
-export function summaryLine({ service, barberLabel }: Choice): string {
-  if (!service) return "Pick a service to see the price.";
-  return [
-    service.name,
-    barberLabel,
-    formatPrice(service.price),
-    formatDuration(service.durationMin),
-  ]
+/** Two short lines for phones: the service and its price, then what has been chosen. */
+export function SummaryLine({ service, barberLabel, date, time }: Choice) {
+  if (!service) return <>Pick a service to see the price.</>;
+  const when = [date && formatDate(date), time && formatTime(time)]
     .filter(Boolean)
     .join(" · ");
+  return (
+    <span className="flex items-baseline justify-between gap-3">
+      <span className="min-w-0">
+        <span className="block font-semibold">{service.name}</span>
+        <span className="block text-muted-foreground">
+          {[formatDuration(service.durationMin), barberLabel]
+            .filter(Boolean)
+            .join(" · ")}
+          {/* Date and time wrap together, never in the middle. */}
+          {when ? <span className="inline-block">&nbsp;· {when}</span> : null}
+        </span>
+      </span>
+      <span className="shrink-0 text-xl font-semibold">
+        {formatPrice(service.price)}
+      </span>
+    </span>
+  );
 }
 
 export function Row({
@@ -46,19 +60,28 @@ export function Row({
   );
 }
 
-/** Every cost and choice so far. Used beside the steps on desktop and above the form on mobile. */
-export function SummaryCard({
-  service,
-  barberLabel,
-  date,
-  time,
-  className,
-}: Choice & { className?: string }) {
+/** Step 4 on phones: the whole choice in four lines, so the form starts near the top. */
+export function MobileSummary(choice: Choice) {
+  return (
+    <section
+      aria-label="Your booking"
+      className="mb-6 rounded-xl border border-input bg-card p-4 text-sm tabular-nums lg:hidden"
+    >
+      <SummaryLine {...choice} />
+      <p className="mt-2 border-t pt-2 text-muted-foreground">
+        {shop.policies.depositPolicy} Times are Manila time.
+      </p>
+    </section>
+  );
+}
+
+/** Every cost and choice so far, beside the steps on desktop. */
+export function SummaryCard({ service, barberLabel, date, time }: Choice) {
   const notYet = <span className="text-muted-foreground">Not chosen yet</span>;
   return (
     <section
       aria-labelledby="summary-heading"
-      className={cn("rounded-xl border border-input bg-card p-4", className)}
+      className="rounded-xl border border-input bg-card p-4"
     >
       <h2 id="summary-heading" className="mb-2 text-lg">
         Your booking
@@ -94,6 +117,8 @@ interface NextActionProps {
   label: string;
   isDisabled: boolean;
   onNext: () => void;
+  /** Draws an arrow: the button leads to the next step. */
+  isForward?: boolean;
 }
 
 /** Sticky on mobile; it sits above the page bottom edge and clears the home indicator. */
@@ -101,7 +126,7 @@ export function SummaryBar({
   line,
   action,
 }: {
-  line: string;
+  line: ReactNode;
   action: NextActionProps;
 }) {
   return (
@@ -116,6 +141,7 @@ export function NextButton({
   label,
   isDisabled,
   onNext,
+  isForward,
   className,
 }: NextActionProps & { className?: string }) {
   return (
@@ -125,6 +151,7 @@ export function NextButton({
       onClick={onNext}
     >
       {label}
+      {isForward && !isDisabled ? <ArrowRightIcon aria-hidden /> : null}
     </Button>
   );
 }

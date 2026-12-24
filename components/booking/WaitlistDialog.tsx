@@ -71,7 +71,8 @@ export function WaitlistDialog({
         <DialogHeader>
           <DialogTitle>Join the waitlist</DialogTitle>
           <DialogDescription>
-            {formatDateLong(date)}. We text you if a time opens up.
+            {formatDateLong(date)}. If a time opens up, we text you a link.
+            First to book gets it.
           </DialogDescription>
         </DialogHeader>
         {isDone ? (

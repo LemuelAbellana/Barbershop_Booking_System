@@ -3,7 +3,7 @@ import { z } from "zod";
 // Dates are shop-local "YYYY-MM-DD", times are shop-local 24h "HH:mm". Weekdays are 0 (Sunday) to 6 (Saturday).
 const dateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2027-01-08.")
+  .regex(/^2\d{3}-\d{2}-\d{2}$/, "Use a date like 2027-01-08.")
   // 2027-02-31 and 2027-13-01 match the pattern but roll over or are invalid.
   .refine((d) => {
     const parsed = new Date(`${d}T00:00:00Z`);
@@ -48,8 +48,20 @@ const serviceSchema = z.object({
   isPopular: z.boolean(),
   depositRequired: z.boolean(),
 });
-export type Service = z.infer<typeof serviceSchema>;
-export const serviceInputSchema = serviceSchema.partial({ id: true });
+export type Service = z.infer<typeof serviceSchema> & {
+  /** Off the menu. Kept for the bookings that were made with it. */
+  isDeleted?: true;
+};
+/** The services people can still choose. */
+export const onMenu = (services: Service[]) =>
+  services.filter((s) => !s.isDeleted);
+export const serviceInputSchema = serviceSchema.partial({ id: true }).extend({
+  /** Every barber who does it. */
+  barberIds: z
+    .array(z.string().max(100), "Pick at least one barber.")
+    .min(1, "Pick at least one barber.")
+    .max(100),
+});
 export type ServiceInput = z.infer<typeof serviceInputSchema>;
 
 export interface Barber {
@@ -100,13 +112,16 @@ export interface Booking extends Slot {
   durationMin: number;
   price: number;
   status: BookingStatus;
-  clientId: string;
+  /** Missing for a walk-in who left no number. */
+  clientId?: string;
   customerName: string;
-  /** Normalized, 09XXXXXXXXX. */
+  /** Normalized, 09XXXXXXXXX. Empty for a walk-in who left no number. */
   phone: string;
   email?: string;
   notes?: string;
   createdAt: string;
+  /** Only from `getBooking`: the barber or the shop is off that day, so the client should pick a new time. */
+  needsNewTime?: boolean;
 }
 
 export interface Client {
@@ -117,6 +132,8 @@ export interface Client {
   email?: string;
   note?: string;
   isBlocked: boolean;
+  /** "no-shows": the system blocked them after too many no-shows. */
+  blockedBy?: "owner" | "no-shows";
   visits: number;
   lastVisit?: string;
 }
@@ -133,6 +150,13 @@ export interface QueueEntry {
   /** A barber id, or "any". */
   barberId: string;
   estimatedWaitMin: number;
+  /** Only sent to the owner. */
+  phone?: string;
+}
+export interface QueueState {
+  entries: QueueEntry[];
+  /** Minutes someone who joins now would wait. */
+  newcomerWaitMin: number;
 }
 
 const hoursRange = z.object({
@@ -180,7 +204,12 @@ export const detailsSchema = z.object({
     .string()
     .trim()
     .min(2, "Enter your full name.")
-    .max(80, "Keep your name under 80 characters."),
+    .max(80, "Keep your name under 80 characters.")
+    // Names show on the public queue page: no web or email addresses.
+    .refine(
+      (name) => !/[@:/\\<>]|\.\p{L}{2}/u.test(name),
+      "Enter just your name, like Juan Dela Cruz Jr.",
+    ),
   phone: z
     .string()
     .trim()
@@ -188,7 +217,9 @@ export const detailsSchema = z.object({
   email: z
     .union([
       z.literal(""),
-      z.email("Enter a valid email like name@example.com."),
+      z
+        .email("Enter a valid email like name@example.com.")
+        .max(254, "Enter a shorter email address."),
     ])
     .optional(),
   notes: z
@@ -220,6 +251,8 @@ export type NewWaitlistEntry = z.infer<typeof newWaitlistSchema>;
 export const newWalkInSchema = z.object({
   name: detailsSchema.shape.fullName,
   serviceId: z.string().min(1),
+  /** Optional: with a number we text them when they are next. */
+  phone: z.union([z.literal(""), detailsSchema.shape.phone]).optional(),
 });
 export type NewWalkIn = z.infer<typeof newWalkInSchema>;
 
@@ -229,6 +262,82 @@ export interface BarberStats {
   revenue: number;
   noShows: number;
 }
+
+export const newTimeOffSchema = z
+  .object({
+    /** A barber id, or "shop" to close the whole shop. */
+    barberId: z.string().min(1),
+    from: dateSchema,
+    to: dateSchema,
+    reason: z
+      .string()
+      .trim()
+      .max(100, "Keep the reason under 100 characters.")
+      .optional(),
+  })
+  .refine((t) => t.from <= t.to, {
+    path: ["to"],
+    message: "The last day can't be before the first day.",
+  });
+export type NewTimeOff = z.infer<typeof newTimeOffSchema>;
+
+/** One day off for one barber, or for the shop. */
+export interface TimeOff {
+  id: number;
+  /** A barber id, or "shop". */
+  barberId: string;
+  date: string;
+  reason?: string;
+}
+
+/** What a day off does to bookings already made. */
+export interface TimeOffImpact {
+  /** Bookings another free barber takes at the same time. */
+  moved: number;
+  /** Bookings nobody can take: the client is texted a link to pick a new time. */
+  toRebook: number;
+}
+
+export type MessageKind =
+  | "confirmation"
+  | "moved"
+  | "cancelled"
+  | "reminder"
+  | "waitlist"
+  | "barber-changed"
+  | "pick-new-time"
+  | "queue-next";
+export type MessageStatus =
+  | "queued"
+  | "sending"
+  | "sent"
+  | "failed"
+  /** No SMS account was connected, so it never went out. */
+  | "recorded";
+export interface Message {
+  id: number;
+  kind: MessageKind;
+  phone: string;
+  body: string;
+  status: MessageStatus;
+  error?: string;
+  createdAt: string;
+}
+export interface MessageLog {
+  /** False while no SMS account is connected: texts are recorded, not sent. */
+  isLive: boolean;
+  messages: Message[];
+}
+
+/** The few things the system can't decide alone. Everything else is handled. */
+export type Attention =
+  /** The time has passed and nobody marked the client arrived, done or no-show. */
+  | { kind: "unmarked"; booking: Booking }
+  /** Booked with a barber who is now off, and nobody else was free. */
+  | { kind: "barber-off"; booking: Booking }
+  /** Booked for a time outside the opening hours the owner set later. */
+  | { kind: "shop-closed"; booking: Booking }
+  | { kind: "text-failed"; message: Message };
 
 /** URL params of /book. A bad value is dropped, so the page falls back to the step before. */
 export const bookingParamsSchema = z.object({

@@ -1,11 +1,13 @@
 import { shop } from "@/config/shop";
 import {
+  formatDate,
   formatDateLong,
   formatDuration,
   formatPrice,
   formatTime,
 } from "@/lib/format";
 import type { Booking } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Row } from "./BookingSummary";
 
 const STATUS_LABEL: Record<Booking["status"], string> = {
@@ -43,5 +45,26 @@ export function BookingDetails({
       </Row>
       <Row label="Status">{STATUS_LABEL[booking.status]}</Row>
     </dl>
+  );
+}
+
+/** The headline of a booking. The date and the time never break in the middle. */
+export function BookingWhen({
+  booking,
+  className,
+}: {
+  booking: Pick<Booking, "date" | "time">;
+  className?: string;
+}) {
+  return (
+    <p
+      className={cn(
+        "font-display text-3xl leading-tight font-black uppercase italic",
+        className,
+      )}
+    >
+      <span className="inline-block">{formatDate(booking.date)} ·</span>{" "}
+      <span className="inline-block">{formatTime(booking.time)}</span>
+    </p>
   );
 }

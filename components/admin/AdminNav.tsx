@@ -5,6 +5,7 @@ import {
   ClockIcon,
   ContactIcon,
   ListChecksIcon,
+  MessageSquareTextIcon,
   ScissorsIcon,
   SettingsIcon,
   UsersIcon,
@@ -19,6 +20,7 @@ const ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/admin", label: "Today", icon: CalendarDaysIcon },
   { href: "/admin/appointments", label: "Appointments", icon: ListChecksIcon },
   { href: "/admin/hours", label: "Hours", icon: ClockIcon },
+  { href: "/admin/texts", label: "Texts", icon: MessageSquareTextIcon },
   { href: "/admin/services", label: "Services", icon: ScissorsIcon },
   { href: "/admin/barbers", label: "Barbers", icon: UsersIcon },
   { href: "/admin/clients", label: "Clients", icon: ContactIcon },
@@ -40,15 +42,14 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
                 aria-current={isCurrent ? "page" : undefined}
                 onClick={onNavigate}
                 className={cn(
-                  "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-sidebar-accent",
-                  isCurrent && "bg-sidebar-accent",
+                  "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                  isCurrent
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                    : "hover:bg-sidebar-accent",
                 )}
               >
                 <Icon aria-hidden className="size-4" />
                 {label}
-                {isCurrent ? (
-                  <span className="sr-only">(current page)</span>
-                ) : null}
               </Link>
             </li>
           );

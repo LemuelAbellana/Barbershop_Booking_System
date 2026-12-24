@@ -24,6 +24,8 @@ import { ListSkeleton, StateMessage } from "./StateMessage";
 interface DateTimeStepProps {
   availability: Load<DayAvailability[]>;
   serviceId: string;
+  /** False for a service that is off the menu: nobody can join a waitlist for it. */
+  canWait?: boolean;
   /** "any" or a barber id. */
   barberId: string;
   barberName?: string;
@@ -59,6 +61,7 @@ export function DateTimeStep({ availability, ...rest }: DateTimeStepProps) {
 function TimePicker({
   anyDays,
   serviceId,
+  canWait = true,
   barberId,
   barberName,
   date,
@@ -100,7 +103,8 @@ function TimePicker({
 
       <div className="lg:hidden">
         <DateStrip
-          days={days.slice(0, STRIP_DAYS)}
+          // A linked or booked day past the two weeks still has to be in the strip.
+          days={days.slice(0, Math.max(STRIP_DAYS, days.indexOf(day) + 1))}
           selectedDate={shownDate}
           onSelect={(d) => onSelect({ date: d })}
         />
@@ -156,6 +160,7 @@ function TimePicker({
           ) : (
             <FullDayOptions
               serviceId={serviceId}
+              canWait={canWait}
               barberId={barberId}
               barberName={barberName}
               day={day}

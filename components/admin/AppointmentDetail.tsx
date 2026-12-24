@@ -1,5 +1,7 @@
-import { MailIcon, PhoneIcon } from "lucide-react";
+import { MailIcon } from "lucide-react";
 
+import { CancelDialog } from "@/components/booking/CancelDialog";
+import { LinkButton } from "@/components/site/LinkButton";
 import {
   Sheet,
   SheetContent,
@@ -7,8 +9,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { formatDateLong, formatPhone, formatPrice } from "@/lib/format";
+import { formatDateLong, formatPrice, shopInstant } from "@/lib/format";
 import type { Barber, Booking, Service } from "@/lib/types";
+import { CallLink } from "./CallLink";
 import { timeRange } from "./bookingText";
 import { StatusButtons } from "./StatusButtons";
 
@@ -29,7 +32,7 @@ export function AppointmentDetail({
 }: AppointmentDetailProps) {
   return (
     <Sheet open={Boolean(booking)} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md [&_[data-slot=sheet-close]]:size-11">
         {booking ? (
           <>
             <SheetHeader>
@@ -58,13 +61,7 @@ export function AppointmentDetail({
                 ) : null}
               </dl>
               <div className="grid gap-1 text-sm">
-                <a
-                  href={`tel:${booking.phone}`}
-                  className="inline-flex min-h-11 w-fit items-center gap-2 underline underline-offset-4"
-                >
-                  <PhoneIcon aria-hidden className="size-4" />
-                  {formatPhone(booking.phone)}
-                </a>
+                <CallLink phone={booking.phone} />
                 {booking.email ? (
                   <a
                     href={`mailto:${booking.email}`}
@@ -80,6 +77,23 @@ export function AppointmentDetail({
                 booking={booking}
                 onUpdated={onUpdated}
               />
+              {booking.status === "confirmed" &&
+              shopInstant(booking.date, booking.time) > new Date() ? (
+                <div className="grid grid-cols-2 gap-2 border-t pt-5">
+                  <LinkButton
+                    href={`/booking/${booking.id}`}
+                    variant="outline"
+                    className="h-12"
+                  >
+                    Move booking
+                  </LinkButton>
+                  <CancelDialog
+                    booking={booking}
+                    onCancelled={onUpdated}
+                    description={`${booking.phone ? `${booking.customerName} gets a text. ` : ""}Anyone on that day's waitlist is offered the time.`}
+                  />
+                </div>
+              ) : null}
             </div>
           </>
         ) : null}

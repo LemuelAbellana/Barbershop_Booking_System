@@ -1,28 +1,49 @@
 import { StarIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 
+import type { Load } from "@/components/data/useLoad";
 import { PhotoPlaceholder } from "@/components/site/PhotoPlaceholder";
+import { Button } from "@/components/ui/button";
 import { nextFreeSlot } from "@/lib/booking/slots";
 import { formatSlotLabel } from "@/lib/format";
 import type { Barber, DayAvailability } from "@/lib/types";
 import { ChoiceCard } from "./ChoiceCard";
+import { ListSkeleton, StateMessage } from "./StateMessage";
 
 interface BarberStepProps {
   /** Only barbers who do the chosen service. */
   barbers: Barber[];
   /** Days with any barber for the chosen service. */
-  days: DayAvailability[];
+  availability: Load<DayAvailability[]>;
   /** "any" or a barber id. */
   selectedId: string;
   onSelect: (barberId: string) => void;
 }
 
-export function BarberStep({
+export function BarberStep({ availability, ...rest }: BarberStepProps) {
+  if (availability.error)
+    return (
+      <StateMessage
+        title="We couldn't load the barbers' times"
+        action={
+          <Button className="h-11 px-4" onClick={availability.retry}>
+            Try again
+          </Button>
+        }
+      >
+        {availability.error}
+      </StateMessage>
+    );
+  if (!availability.data) return <ListSkeleton />;
+  return <BarberList days={availability.data} {...rest} />;
+}
+
+function BarberList({
   barbers,
   days,
   selectedId,
   onSelect,
-}: BarberStepProps) {
+}: Omit<BarberStepProps, "availability"> & { days: DayAvailability[] }) {
   const [now] = useState(() => new Date());
   const nextFree = (barberId?: string) => {
     const slot = nextFreeSlot(days, barberId);

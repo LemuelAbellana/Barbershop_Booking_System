@@ -22,8 +22,12 @@ export interface Load<T> {
 /**
  * Runs `load` in the browser. Pass a stable function (module level or useCallback):
  * a new function starts a new load and shows the loading state again.
+ * `refreshMs` keeps the data fresh while the tab is visible. A failed refresh keeps what is on screen.
  */
-export function useLoad<T>(load: () => Promise<T>): Load<T> {
+export function useLoad<T>(
+  load: () => Promise<T>,
+  { refreshMs }: { refreshMs?: number } = {},
+): Load<T> {
   const [result, setResult] = useState<{
     load: () => Promise<T>;
     outcome: Outcome<T>;
@@ -41,6 +45,26 @@ export function useLoad<T>(load: () => Promise<T>): Load<T> {
       isCurrent = false;
     };
   }, [load, attempt]);
+
+  useEffect(() => {
+    if (!refreshMs) return;
+    let isCurrent = true;
+    const refresh = () => {
+      if (document.hidden) return;
+      load().then(
+        (data) => isCurrent && setResult({ load, outcome: { data } }),
+        // The data on screen stays. The next refresh tries again.
+        () => undefined,
+      );
+    };
+    const timer = setInterval(refresh, refreshMs);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      isCurrent = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load, refreshMs]);
 
   const outcome = result?.load === load ? result.outcome : undefined;
   return {

@@ -10,6 +10,20 @@ import {
 const valid = { fullName: "Carlo Dela Cruz", phone: "0917 000 0000" };
 
 describe("detailsSchema", () => {
+  it("takes real names and refuses web and email addresses", () => {
+    const isName = (fullName: string) =>
+      detailsSchema.safeParse({ ...valid, fullName }).success;
+    for (const name of [
+      "Juan Dela Cruz Jr.",
+      "Ma. Niña O'Brien-Santos",
+      "J.R. Cruz",
+      "John 3rd",
+    ])
+      expect(isName(name), name).toBe(true);
+    for (const name of ["evil.com", "me@evil", "http://x", "<b>hi</b>"])
+      expect(isName(name), name).toBe(false);
+  });
+
   it("accepts a name and a Philippine mobile number", () => {
     expect(detailsSchema.safeParse(valid).success).toBe(true);
   });
@@ -108,12 +122,14 @@ describe("dates and limits", () => {
       durationMin: 30,
       isPopular: false,
       depositRequired: false,
+      barberIds: ["jun"],
     };
     expect(serviceInputSchema.safeParse(service).success).toBe(true);
     for (const bad of [
       { name: "A".repeat(81) },
       { description: "A".repeat(301) },
       { price: 10001 },
+      { barberIds: [] },
     ]) {
       expect(serviceInputSchema.safeParse({ ...service, ...bad }).success).toBe(
         false,

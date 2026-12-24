@@ -14,9 +14,9 @@ import {
 } from "@/components/ui/sheet";
 
 import { NavLinks } from "./NavLinks";
-import { OpenNowBadge } from "./OpenNowBadge";
+import { OpenNowBadge, type Opening } from "./OpenNowBadge";
 
-export function MobileNav() {
+export function MobileNav({ opening }: { opening: Opening }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -57,7 +57,7 @@ export function MobileNav() {
             onNavigate={() => setIsOpen(false)}
           />
         </nav>
-        <OpenNowBadge className="self-start" />
+        <OpenNowBadge {...opening} className="self-start text-xs" />
       </SheetContent>
     </Sheet>
   );

@@ -48,4 +48,19 @@ describe("useLoad", () => {
     expect(result.current.data).toBe(1);
     await waitFor(() => expect(result.current.data).toBe(2));
   });
+
+  it("keeps the data on screen when a refresh fails", async () => {
+    let calls = 0;
+    const load = () =>
+      ++calls === 2
+        ? Promise.reject(new Error("offline"))
+        : Promise.resolve(`answer ${calls}`);
+    const seen: (string | undefined)[] = [];
+    renderHook(() => {
+      const { data, error } = useLoad(load, { refreshMs: 30 });
+      seen.push(error ?? data);
+    });
+    await waitFor(() => expect(seen).toContain("answer 3"));
+    expect(seen.slice(0, 3)).toEqual([undefined, "answer 1", "answer 3"]);
+  });
 });

@@ -17,7 +17,10 @@ export function ClientsView() {
   const [query, setQuery] = useState("");
 
   const needle = query.trim().toLowerCase();
-  const digits = needle.replace(/\D/g, "");
+  // Only when the whole search looks like a number: "E2" is not a search for phones with a 2.
+  const digits = /^[\d\s+()-]+$/.test(needle)
+    ? needle.replace(/\D/g, "").replace(/^63/, "0")
+    : "";
   const shown = clients?.filter(
     (c) =>
       c.name.toLowerCase().includes(needle) ||
@@ -50,7 +53,7 @@ export function ClientsView() {
           Check the spelling, or clear the search to see everyone.
         </EmptyNote>
       ) : (
-        <ul className="grid gap-3" aria-label="Clients">
+        <ul className="divide-y border-y" aria-label="Clients">
           {shown.map((client) => (
             <ClientRow key={client.id} client={client} />
           ))}

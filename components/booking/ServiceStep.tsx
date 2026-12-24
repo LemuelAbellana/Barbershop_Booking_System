@@ -30,23 +30,29 @@ export function ServiceStep({
                 checked={selectedId === service.id}
                 onChange={() => onSelect(service.id)}
               >
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="font-semibold">{service.name}</span>
-                  <span className="font-semibold tabular-nums">
-                    {formatPrice(service.price)}
+                <span className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">
+                      {service.name}
+                      {service.isPopular ? (
+                        <span className="ml-2 inline-block rounded-full border border-current px-2 text-xs font-medium whitespace-nowrap">
+                          Popular
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 block text-sm opacity-80">
+                      {service.description}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    <span className="block text-lg font-semibold">
+                      {formatPrice(service.price)}
+                    </span>
+                    <span className="block text-sm opacity-80">
+                      {formatDuration(service.durationMin)}
+                    </span>
                   </span>
                 </span>
-                <span className="mt-0.5 flex items-baseline justify-between gap-3 text-sm opacity-80">
-                  <span>{service.description}</span>
-                  <span className="shrink-0 tabular-nums">
-                    {formatDuration(service.durationMin)}
-                  </span>
-                </span>
-                {service.isPopular ? (
-                  <span className="mt-2 inline-block rounded border border-current px-1.5 text-xs font-medium">
-                    Popular
-                  </span>
-                ) : null}
               </ChoiceCard>
             ))}
           </div>

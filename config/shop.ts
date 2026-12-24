@@ -19,6 +19,10 @@ export interface ShopConfig {
     cancellationHours: number;
     depositPolicy: string;
     lateArrivalMinutes: number;
+    /** This many no-shows blocks a client from booking online. */
+    noShowLimit: number;
+    /** Upcoming bookings one phone number can hold. */
+    maxUpcomingBookings: number;
     payment: string;
   };
   socials: Record<"facebook" | "instagram", { label: string; url: string }>;
@@ -62,6 +66,8 @@ export const shop: ShopConfig = {
     cancellationHours: 2,
     depositPolicy: "No deposit. You pay at the shop, in cash or by GCash.",
     lateArrivalMinutes: 10,
+    noShowLimit: 3,
+    maxUpcomingBookings: 3,
     payment: "Cash or GCash",
   },
   socials: {

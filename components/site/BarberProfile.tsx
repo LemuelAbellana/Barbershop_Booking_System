@@ -26,14 +26,14 @@ export async function BarberProfile({
 
   return (
     <MotionRoot>
-      <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 md:py-20 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-[0.8fr_1.2fr] md:gap-16">
+      <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 md:py-20 lg:px-8">
+        <div className="grid gap-6 md:grid-cols-[0.8fr_1.2fr] md:gap-16">
           <PhotoPlaceholder
             alt={`Portrait of ${barber.name} (placeholder photo)`}
-            ratio="4 / 5"
-            className="grayscale"
+            ratio="4 / 3"
+            className="grayscale md:aspect-4/5!"
           />
-          <div className="flex flex-col items-start gap-6">
+          <div className="flex flex-col items-start gap-4 md:gap-6">
             <h1
               data-animate="page-title"
               className="text-6xl leading-[0.9] md:text-8xl"

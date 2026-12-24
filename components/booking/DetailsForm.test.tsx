@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DetailsForm } from "./DetailsForm";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+});
 
 describe("DetailsForm", () => {
   it("shows errors as text under the fields and links them to the inputs", async () => {
@@ -51,5 +54,20 @@ describe("DetailsForm", () => {
     expect(
       screen.getByRole("button", { name: "Confirm booking" }),
     ).toBeDisabled();
+  });
+
+  it("brings back what was typed after going away to pick another time", async () => {
+    const user = userEvent.setup();
+    const first = render(<DetailsForm onSubmit={vi.fn()} />);
+    await user.type(
+      screen.getByRole("textbox", { name: "Mobile number" }),
+      "0917 55",
+    );
+    first.unmount();
+
+    render(<DetailsForm onSubmit={vi.fn()} />);
+    expect(screen.getByRole("textbox", { name: "Mobile number" })).toHaveValue(
+      "0917 55",
+    );
   });
 });

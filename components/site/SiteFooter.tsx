@@ -5,11 +5,13 @@ import { shop } from "@/config/shop";
 import { HoursTable } from "./HoursTable";
 import { Logo } from "./Logo";
 import { navItems } from "./nav";
+import { getSiteData } from "./siteData";
 
 const footerLink =
   "inline-flex min-h-11 items-center underline-offset-4 hover:underline";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { opening } = await getSiteData();
   return (
     <footer className="mt-auto border-t bg-card text-card-foreground">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-[0.7fr_1.4fr_1.3fr_0.7fr] lg:px-8">
@@ -22,7 +24,7 @@ export function SiteFooter() {
           <h2 id="footer-hours" className="mb-3 text-xl">
             Hours
           </h2>
-          <HoursTable />
+          <HoursTable hours={opening.hours} />
         </section>
 
         <section aria-labelledby="footer-contact">

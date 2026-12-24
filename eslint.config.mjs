@@ -53,15 +53,27 @@ const eslintConfig = defineConfig([
         {
           patterns: [
             {
-              group: ["@/lib/data/mock", "@/lib/data/mock/*"],
-              message: "Import data from @/lib/data only.",
+              group: ["@/lib/server/*", "!@/lib/server/data"],
+              message:
+                "Components use @/lib/data. Server components use getServerData from @/lib/server/data.",
             },
           ],
         },
       ],
     },
   },
-  { files: ["lib/data/**"], rules: { "no-restricted-imports": "off" } },
+  // Server entry points.
+  {
+    files: [
+      "lib/server/**",
+      "app/api/**",
+      "app/login/actions.ts",
+      "scripts/**",
+      "instrumentation.ts",
+      "proxy.ts",
+    ],
+    rules: { "no-restricted-imports": "off" },
+  },
   // shadcn code (compose, don't edit): its Label is a generic wrapper, the htmlFor is set where it is used.
   {
     files: ["components/ui/**"],

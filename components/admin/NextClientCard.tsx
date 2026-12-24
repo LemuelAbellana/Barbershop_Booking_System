@@ -1,8 +1,6 @@
-import { PhoneIcon } from "lucide-react";
-
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatPhone } from "@/lib/format";
 import type { Barber, Booking, Service } from "@/lib/types";
+import { CallLink } from "./CallLink";
 import { timeRange } from "./bookingText";
 import { StatusButtons } from "./StatusButtons";
 
@@ -21,7 +19,7 @@ export function NextClientCard({
 }: NextClientCardProps) {
   return (
     <section aria-labelledby="next-heading">
-      <h2 id="next-heading" className="mb-3 text-lg">
+      <h2 id="next-heading" className="mb-3 text-xl">
         Next client
       </h2>
       <Card>
@@ -39,13 +37,7 @@ export function NextClientCard({
                 <p className="font-medium">
                   {services.find((s) => s.id === booking.serviceId)?.name}
                 </p>
-                <a
-                  href={`tel:${booking.phone}`}
-                  className="inline-flex min-h-11 w-fit items-center gap-2 underline underline-offset-4"
-                >
-                  <PhoneIcon aria-hidden className="size-4" />
-                  {formatPhone(booking.phone)}
-                </a>
+                <CallLink phone={booking.phone} />
                 {booking.notes ? (
                   <p className="text-muted-foreground">Note: {booking.notes}</p>
                 ) : null}
@@ -63,7 +55,7 @@ export function NextClientCard({
           <CardContent>
             <p className="font-medium">No one left to serve today.</p>
             <p className="text-sm text-muted-foreground">
-              Every booking is done, a no-show or cancelled.
+              Walk-ins can take the next free chair.
             </p>
           </CardContent>
         )}

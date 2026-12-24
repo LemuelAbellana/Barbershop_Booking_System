@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { data } from "@/lib/data";
 import { formatDuration, formatPrice } from "@/lib/format";
-import type { Service } from "@/lib/types";
+import { type Barber, onMenu, type Service } from "@/lib/types";
 import { EmptyNote } from "./EmptyNote";
 import { ErrorState } from "./ErrorState";
 import { ListSkeleton } from "./ListSkeleton";
@@ -22,12 +22,24 @@ import { PageHeader } from "./PageHeader";
 import { ServiceDialog } from "./ServiceDialog";
 import { useLoad } from "@/components/data/useLoad";
 
+/** "Everyone", or the names. */
+function doneBy(service: Service, barbers: Barber[]) {
+  const able = barbers.filter((b) => b.serviceIds.includes(service.id));
+  if (able.length === barbers.length) return "Everyone";
+  return able.map((b) => b.name).join(", ") || "Nobody";
+}
+
 const loadServices = async () => {
-  const [services, settings] = await Promise.all([
+  const [services, barbers, settings] = await Promise.all([
     data.getServices(),
+    data.getBarbers(),
     data.getSettings(),
   ]);
-  return { services, depositEnabled: settings.depositEnabled };
+  return {
+    services: onMenu(services),
+    barbers,
+    depositEnabled: settings.depositEnabled,
+  };
 };
 
 export function ServicesView() {
@@ -40,7 +52,11 @@ export function ServicesView() {
         title="Services"
         description="What customers can book, and what it costs."
         actions={
-          <Button className="h-11 px-5" onClick={() => setTarget("new")}>
+          <Button
+            className="h-11 px-5"
+            disabled={!loaded}
+            onClick={() => setTarget("new")}
+          >
             <PlusIcon aria-hidden data-icon="inline-start" />
             Add service
           </Button>
@@ -63,6 +79,7 @@ export function ServicesView() {
                 <TableHead className="hidden sm:table-cell">Category</TableHead>
                 <TableHead className="text-right">Price</TableHead>
                 <TableHead className="hidden sm:table-cell">Time</TableHead>
+                <TableHead className="hidden md:table-cell">Barbers</TableHead>
                 <TableHead className="hidden md:table-cell">Deposit</TableHead>
                 <TableHead className="w-14">
                   <span className="sr-only">Edit</span>
@@ -77,6 +94,9 @@ export function ServicesView() {
                     <span className="block text-xs text-muted-foreground sm:hidden">
                       {service.category}, {formatDuration(service.durationMin)}
                     </span>
+                    <span className="block text-xs text-muted-foreground md:hidden">
+                      {doneBy(service, loaded.barbers)}
+                    </span>
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     {service.category}
@@ -87,17 +107,11 @@ export function ServicesView() {
                   <TableCell className="hidden sm:table-cell">
                     {formatDuration(service.durationMin)}
                   </TableCell>
+                  <TableCell className="hidden whitespace-normal md:table-cell">
+                    {doneBy(service, loaded.barbers)}
+                  </TableCell>
                   <TableCell className="hidden md:table-cell">
-                    <label className="flex min-h-11 items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        disabled
-                        checked={service.depositRequired}
-                        readOnly
-                        className="size-5 accent-primary disabled:opacity-50"
-                      />
-                      {service.depositRequired ? "Required" : "Not required"}
-                    </label>
+                    {service.depositRequired ? "Required" : "Not required"}
                   </TableCell>
                   <TableCell>
                     <Button
@@ -124,6 +138,7 @@ export function ServicesView() {
       )}
       <ServiceDialog
         target={target}
+        barbers={loaded?.barbers ?? []}
         canRequireDeposit={loaded?.depositEnabled ?? false}
         onClose={() => setTarget(null)}
         onSaved={reload}

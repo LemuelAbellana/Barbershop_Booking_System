@@ -5,17 +5,24 @@ import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { data } from "@/lib/data";
-import { addDays, formatDate, weekdayOf } from "@/lib/format";
+import {
+  addDays,
+  formatDate,
+  formatTime,
+  minutesOf,
+  timeOf,
+  weekdayOf,
+} from "@/lib/format";
 import {
   BOOKING_STATUSES,
   type Booking,
   type BookingStatus,
 } from "@/lib/types";
 import { AppointmentDetail } from "./AppointmentDetail";
-import { timeRange } from "./bookingText";
 import { EmptyNote } from "./EmptyNote";
 import { ErrorState } from "./ErrorState";
 import { FilterChips } from "./FilterChips";
+import { FilterSelect } from "./FilterSelect";
 import { ListSkeleton } from "./ListSkeleton";
 import { PageHeader } from "./PageHeader";
 import { STATUS_LABELS, StatusLabel } from "./StatusLabel";
@@ -124,30 +131,34 @@ function AppointmentsBoard({ today }: { today: string }) {
             </Button>
           </div>
         </div>
-        <FilterChips
-          label="Barber"
-          options={[
-            { value: "all", label: "All barbers" },
-            ...(catalog.data?.barbers ?? []).map((b) => ({
-              value: b.id,
-              label: b.name,
-            })),
-          ]}
-          value={barberId}
-          onChange={setBarberId}
-        />
-        <FilterChips
-          label="Status"
-          options={[
-            { value: "all", label: "Any status" },
-            ...BOOKING_STATUSES.map((s) => ({
-              value: s,
-              label: STATUS_LABELS[s],
-            })),
-          ]}
-          value={status}
-          onChange={setStatus}
-        />
+        <div className="grid max-w-md grid-cols-2 gap-3">
+          <FilterSelect
+            id="filter-barber"
+            label="Barber"
+            options={[
+              { value: "all", label: "All barbers" },
+              ...(catalog.data?.barbers ?? []).map((b) => ({
+                value: b.id,
+                label: b.name,
+              })),
+            ]}
+            value={barberId}
+            onChange={setBarberId}
+          />
+          <FilterSelect
+            id="filter-status"
+            label="Status"
+            options={[
+              { value: "all", label: "Any status" },
+              ...BOOKING_STATUSES.map((s) => ({
+                value: s,
+                label: STATUS_LABELS[s],
+              })),
+            ]}
+            value={status}
+            onChange={setStatus}
+          />
+        </div>
       </div>
 
       <h2 className="text-xl" aria-live="polite">
@@ -176,7 +187,7 @@ function AppointmentsBoard({ today }: { today: string }) {
               {span === "week" ? (
                 <h3 className="mb-2 text-base">{formatDate(date)}</h3>
               ) : null}
-              <ul className="grid gap-2">
+              <ul className="divide-y border-y">
                 {bookings
                   .filter((b) => b.date === date)
                   .map((booking) => (
@@ -227,12 +238,16 @@ function BookingRow({
       <button
         type="button"
         onClick={onOpen}
-        className="grid min-h-16 w-full gap-1 rounded-xl border border-input p-3 text-left transition-colors hover:bg-muted sm:grid-cols-[12rem_1fr_auto] sm:items-center sm:gap-4"
+        className="flex min-h-14 w-full cursor-pointer items-center gap-3 py-2 text-left transition-colors hover:bg-muted"
       >
-        <span className="text-sm font-semibold tabular-nums">
-          {timeRange(booking)}
+        <span className="w-20 shrink-0 self-start pt-0.5 text-sm font-semibold whitespace-nowrap tabular-nums sm:w-40">
+          {formatTime(booking.time)}
+          <span className="hidden sm:inline">
+            {" - "}
+            {formatTime(timeOf(minutesOf(booking.time) + booking.durationMin))}
+          </span>
         </span>
-        <span>
+        <span className="min-w-0 flex-1">
           <span className="block font-medium">{booking.customerName}</span>
           <span className="block text-sm text-muted-foreground">
             {serviceName} with {barberName}

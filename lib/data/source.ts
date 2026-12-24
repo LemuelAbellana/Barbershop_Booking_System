@@ -1,23 +1,34 @@
 import type {
+  Attention,
   Barber,
   BarberStats,
   Booking,
   BookingStatus,
   Client,
   DayAvailability,
+  MessageLog,
   NewBooking,
+  NewTimeOff,
   NewWaitlistEntry,
   NewWalkIn,
   QueueEntry,
+  QueueState,
   Review,
   Service,
   ServiceInput,
   ShopSettings,
   Slot,
+  TimeOff,
+  TimeOffImpact,
 } from "@/lib/types";
 
 export type BookingErrorCode =
-  "blocked" | "slot-taken" | "not-found" | "invalid";
+  | "blocked"
+  | "slot-taken"
+  | "not-found"
+  | "invalid"
+  | "signed-out"
+  | "too-many";
 
 /** Thrown by writes. `message` is plain text the UI can show as is. */
 export class BookingError extends Error {
@@ -32,9 +43,12 @@ export class BookingError extends Error {
 
 /** Dates are shop-local "YYYY-MM-DD" strings; ranges include both ends. */
 export interface DataSource {
+  /** Deleted ones too, so old bookings keep their name: `onMenu()` gives the ones people can choose. */
   getServices(): Promise<Service[]>;
   /** Creates the service when `id` is missing, otherwise replaces it. */
   saveService(input: ServiceInput): Promise<Service>;
+  /** Takes it off the menu. Bookings already made stay as they are and can still be moved. */
+  deleteService(id: string): Promise<void>;
   getBarbers(): Promise<Barber[]>;
   getBarber(slug: string): Promise<Barber | null>;
   getReviews(): Promise<Review[]>;
@@ -62,10 +76,23 @@ export interface DataSource {
   listClients(): Promise<Client[]>;
   setClientBlocked(id: string, blocked: boolean): Promise<Client>;
   setClientNote(id: string, note: string): Promise<Client>;
-  getQueue(): Promise<QueueEntry[]>;
+  /** For visitors, every id is masked except `mineId`: knowing an entry's id is what lets you leave the queue. */
+  getQueue(mineId?: string): Promise<QueueState>;
   joinQueue(input: NewWalkIn): Promise<QueueEntry>;
   removeFromQueue(id: string): Promise<void>;
+  /** Puts the walk-in in a free barber's chair now, as an "arrived" booking, so nobody can book over it. */
+  serveWalkIn(id: string): Promise<Booking>;
   joinWaitlist(input: NewWaitlistEntry): Promise<void>;
   getSettings(): Promise<ShopSettings>;
   updateSettings(patch: Partial<ShopSettings>): Promise<ShopSettings>;
+  /** Today and later, soonest first. */
+  listTimeOff(): Promise<TimeOff[]>;
+  /** What `addTimeOff` would do to existing bookings, without doing it. */
+  previewTimeOff(input: NewTimeOff): Promise<TimeOffImpact>;
+  addTimeOff(input: NewTimeOff): Promise<TimeOffImpact>;
+  removeTimeOff(id: number): Promise<void>;
+  getAttention(): Promise<Attention[]>;
+  /** The latest 100 texts, newest first. */
+  listMessages(): Promise<MessageLog>;
+  retryMessage(id: number): Promise<void>;
 }

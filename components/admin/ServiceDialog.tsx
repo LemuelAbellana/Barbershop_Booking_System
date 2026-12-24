@@ -1,12 +1,14 @@
 "use client";
 
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import type { Service } from "@/lib/types";
+import type { Barber, Service } from "@/lib/types";
+import { DeleteService } from "./DeleteService";
 import { ServiceForm } from "./ServiceForm";
 
 interface ServiceDialogProps {
   /** `null` is closed, "new" adds a service, a service edits it. */
   target: Service | "new" | null;
+  barbers: Barber[];
   canRequireDeposit: boolean;
   onClose: () => void;
   onSaved: () => void;
@@ -14,6 +16,7 @@ interface ServiceDialogProps {
 
 export function ServiceDialog({
   target,
+  barbers,
   canRequireDeposit,
   onClose,
   onSaved,
@@ -24,9 +27,19 @@ export function ServiceDialog({
         {target ? (
           <ServiceForm
             service={target === "new" ? undefined : target}
+            barbers={barbers}
             canRequireDeposit={canRequireDeposit}
             onClose={onClose}
             onSaved={onSaved}
+          />
+        ) : null}
+        {target && target !== "new" ? (
+          <DeleteService
+            service={target}
+            onDeleted={() => {
+              onSaved();
+              onClose();
+            }}
           />
         ) : null}
       </DialogContent>

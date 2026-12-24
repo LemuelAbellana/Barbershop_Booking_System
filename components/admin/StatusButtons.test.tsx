@@ -1,8 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BookingStatus } from "@/lib/types";
+import { Toaster } from "@/components/ui/sonner";
 import { StatusButtons } from "./StatusButtons";
 
 vi.mock("@/lib/data", () => ({
@@ -21,7 +23,10 @@ const booking = {
 } as const;
 
 describe("StatusButtons", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    toast.dismiss();
+  });
 
   it("moves from Arrived to Done and updates the label", async () => {
     const user = userEvent.setup();
@@ -41,6 +46,43 @@ describe("StatusButtons", () => {
       "true",
     );
     expect(onUpdated).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers an undo that goes back to the status before", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <StatusButtons booking={{ ...booking, status: "arrived" }} />
+        <Toaster />
+      </>,
+    );
+    const status = screen.getByRole("status");
+    await user.click(screen.getByRole("button", { name: "No-show" }));
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await vi.waitFor(() =>
+      expect(within(status).getByText("Arrived")).toBeInTheDocument(),
+    );
+  });
+
+  it("keeps only the newest undo", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <StatusButtons booking={booking} />
+        <Toaster />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Arrived" }));
+    await screen.findByText("Carlo D.: Arrived");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await screen.findByText("Carlo D.: Done");
+    await vi.waitFor(() =>
+      expect(screen.queryByText("Carlo D.: Arrived")).toBeNull(),
+    );
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await vi.waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Arrived"),
+    );
   });
 
   it("goes back to Confirmed when the active button is pressed again", async () => {

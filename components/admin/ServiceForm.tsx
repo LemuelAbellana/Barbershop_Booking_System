@@ -24,6 +24,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { data } from "@/lib/data";
 import {
+  type Barber,
   SERVICE_CATEGORIES,
   type Service,
   serviceInputSchema,
@@ -43,7 +44,7 @@ const formSchema = serviceInputSchema.extend({
 });
 type FormValues = z.infer<typeof formSchema>;
 
-const NEW_SERVICE: FormValues = {
+const NEW_SERVICE: Omit<FormValues, "barberIds"> = {
   name: "",
   category: "Haircuts",
   description: "",
@@ -55,11 +56,13 @@ const NEW_SERVICE: FormValues = {
 
 export function ServiceForm({
   service,
+  barbers,
   canRequireDeposit,
   onClose,
   onSaved,
 }: {
   service: Service | undefined;
+  barbers: Barber[];
   canRequireDeposit: boolean;
   onClose: () => void;
   onSaved: () => void;
@@ -71,12 +74,18 @@ export function ServiceForm({
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: service ?? NEW_SERVICE,
+    defaultValues: {
+      ...(service ?? NEW_SERVICE),
+      // A new service starts with everyone.
+      barberIds: barbers
+        .filter((b) => !service || b.serviceIds.includes(service.id))
+        .map((b) => b.id),
+    },
   });
 
   async function save(values: FormValues) {
     try {
-      await data.saveService(values);
+      await data.saveService(service ? { ...values, id: service.id } : values);
       toast.success(service ? "Service saved." : "Service added.");
       onSaved();
       onClose();
@@ -91,7 +100,6 @@ export function ServiceForm({
 
   return (
     <form onSubmit={handleSubmit(save)} noValidate className="grid gap-4">
-      <input type="hidden" {...register("id")} />
       <DialogHeader>
         <DialogTitle>{service ? "Edit service" : "Add service"}</DialogTitle>
         <DialogDescription>
@@ -132,7 +140,7 @@ export function ServiceForm({
             >
               <SelectTrigger
                 id="service-category"
-                className="h-11 w-full text-base"
+                className="w-full text-base data-[size=default]:h-11"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -219,6 +227,44 @@ export function ServiceForm({
           </p>
         ) : null}
       </div>
+
+      <fieldset
+        aria-describedby={
+          errors.barberIds ? "service-barbers-error" : undefined
+        }
+      >
+        <legend className="text-sm font-medium">Barbers who do it</legend>
+        <div className="grid grid-cols-2 gap-x-3">
+          {barbers.map((barber) => (
+            <label
+              key={barber.id}
+              className="flex min-h-11 items-center gap-3 text-sm"
+            >
+              <input
+                type="checkbox"
+                value={barber.id}
+                className="size-5 accent-primary"
+                {...register("barberIds")}
+              />
+              {barber.name}
+            </label>
+          ))}
+        </div>
+        {errors.barberIds ? (
+          <p
+            id="service-barbers-error"
+            role="alert"
+            className="text-sm font-medium"
+          >
+            {errors.barberIds.message}
+          </p>
+        ) : null}
+        {service ? (
+          <p className="text-sm text-muted-foreground">
+            Bookings already made stay with their barber.
+          </p>
+        ) : null}
+      </fieldset>
 
       <label className="flex min-h-11 items-center gap-3 text-sm">
         <input

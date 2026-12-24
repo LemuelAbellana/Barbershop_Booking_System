@@ -52,8 +52,10 @@ export function bookingHref(p: BookingParams, step?: StepNumber): string {
   return text ? `/book?${text}` : "/book";
 }
 
+export const stepTitle = (n: StepNumber) => STEPS.find((s) => s.n === n)?.title;
+
 export const stepLabel = (n: StepNumber) =>
-  `Step ${n} of ${STEPS.length} · ${STEPS.find((s) => s.n === n)?.title}`;
+  `Step ${n} of ${STEPS.length} · ${stepTitle(n)}`;
 
 export const previousStep = (n: StepNumber): StepNumber | undefined =>
   STEPS.find((s) => s.n === n - 1)?.n;

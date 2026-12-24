@@ -21,6 +21,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  // Link previews (Facebook, Messenger) need full addresses.
+  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
   title: {
     default: `${shop.name} · ${shop.tagline}`,
     template: `%s · ${shop.name}`,

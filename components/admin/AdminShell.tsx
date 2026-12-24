@@ -1,9 +1,10 @@
 "use client";
 
-import { ExternalLinkIcon, MenuIcon } from "lucide-react";
+import { ExternalLinkIcon, LogOutIcon, MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { signOut } from "@/app/login/actions";
 import { Logo } from "@/components/site/Logo";
 import { ThemeToggle } from "@/components/site/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -19,10 +20,11 @@ import { AdminNav } from "./AdminNav";
 
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <div className="flex h-full flex-col gap-6 p-4">
+    <div className="flex h-full flex-col gap-6 overflow-y-auto p-4">
       <Link
         href="/admin"
         aria-label={`${shop.name} admin, Today`}
+        className="w-fit"
         onClick={onNavigate}
       >
         <Logo className="w-28" />
@@ -36,9 +38,15 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
           <ExternalLinkIcon aria-hidden className="size-4" />
           View site
         </Link>
-        <p className="px-3 text-xs text-muted-foreground">
-          Demo data. Changes stay in this browser.
-        </p>
+        <form action={signOut}>
+          <button
+            type="submit"
+            className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 font-medium hover:bg-sidebar-accent"
+          >
+            <LogOutIcon aria-hidden className="size-4" />
+            Sign out
+          </button>
+        </form>
       </div>
     </div>
   );
@@ -76,7 +84,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </SheetTrigger>
             <SheetContent
               side="left"
-              className="bg-sidebar text-sidebar-foreground"
+              className="bg-sidebar text-sidebar-foreground [&_[data-slot=sheet-close]]:size-11"
             >
               <SheetTitle className="sr-only">Admin menu</SheetTitle>
               <SheetDescription className="sr-only">

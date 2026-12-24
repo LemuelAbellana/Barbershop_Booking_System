@@ -10,19 +10,34 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { data } from "@/lib/data";
 import type { Service } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "../EmptyState";
 import { LinkButton } from "../LinkButton";
-import { OpenNowBadge } from "../OpenNowBadge";
+import { OpenNowBadge, useOpenText, type Opening } from "../OpenNowBadge";
 import { JoinQueueForm } from "./JoinQueueForm";
 import { forgetEntry, loadQueue } from "./queueData";
-import { newcomerWait, waitText } from "./queueWait";
+import { waitText } from "./queueWait";
+
+const REFRESH_MS = 20_000;
 
 const cardClass =
   "grid content-start gap-4 rounded-xl border border-input bg-card p-6";
 
-export function QueueView({ services }: { services: Service[] }) {
-  const { data: state, error, reload, retry } = useLoad(loadQueue);
+export function QueueView({
+  services,
+  opening,
+}: {
+  services: Service[];
+  opening: Opening;
+}) {
+  const {
+    data: queue,
+    error,
+    reload,
+    retry,
+  } = useLoad(loadQueue, { refreshMs: REFRESH_MS });
   const [isLeaving, setIsLeaving] = useState(false);
+  const isClosed = useOpenText(opening).startsWith("Closed");
 
   if (error) {
     return (
@@ -43,7 +58,7 @@ export function QueueView({ services }: { services: Service[] }) {
       </EmptyState>
     );
   }
-  if (!state) {
+  if (!queue) {
     return (
       <div
         role="status"
@@ -56,9 +71,27 @@ export function QueueView({ services }: { services: Service[] }) {
     );
   }
 
-  const { queue, mineId } = state;
-  const myIndex = queue.findIndex((e) => e.id === mineId);
-  const mine = queue[myIndex];
+  const { entries, newcomerWaitMin, mineId } = queue;
+  const myIndex = entries.findIndex((e) => e.id === mineId);
+  const mine = entries[myIndex];
+  const isNext = myIndex === 0;
+
+  let headline = waitText(entries.length, newcomerWaitMin);
+  let detail =
+    entries.length === 0
+      ? "Nobody is waiting. Join now and you're next."
+      : "This is how long a new walk-in waits.";
+  if (isNext && mine) {
+    headline = "You're next";
+    detail = `Please come to the shop now, ${mine.name}.`;
+  } else if (mine) {
+    headline = waitText(myIndex, mine.estimatedWaitMin);
+    detail = `You're in the queue, ${mine.name}. This page updates by itself.`;
+  } else if (isClosed && entries.length === 0) {
+    // People in line means the shop is open, whatever this phone's clock says.
+    headline = "Closed now";
+    detail = "You can join the queue once the shop is open.";
+  }
 
   async function leave() {
     if (!mine) return;
@@ -67,8 +100,12 @@ export function QueueView({ services }: { services: Service[] }) {
       await data.removeFromQueue(mine.id);
       forgetEntry();
       reload();
-    } catch {
-      toast.error("Could not remove you from the queue. Please try again.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "We couldn't remove you from the queue. Try again.",
+      );
     } finally {
       setIsLeaving(false);
     }
@@ -76,26 +113,27 @@ export function QueueView({ services }: { services: Service[] }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-      <section aria-labelledby="queue-status" className={cardClass}>
+      <section
+        aria-labelledby="queue-status"
+        className={cn(
+          cardClass,
+          isNext && "border-foreground bg-foreground text-background",
+        )}
+      >
         <h2 id="queue-status" className="text-xl">
           {mine ? "Your place" : "Right now"}
         </h2>
-        <p
-          aria-live="polite"
-          className="font-display text-3xl leading-tight font-black italic tabular-nums md:text-4xl"
-        >
-          {mine
-            ? waitText(myIndex, mine.estimatedWaitMin)
-            : waitText(queue.length, newcomerWait(queue, services))}
-        </p>
-        <p className="text-muted-foreground">
-          {mine
-            ? `You're in the queue, ${mine.name}. We call your name when it's your turn.`
-            : queue.length === 0
-              ? "Nobody is waiting. Join now and you're next."
-              : "This is how long a new walk-in waits."}
-        </p>
-        <OpenNowBadge className="self-start" />
+        <div aria-live="polite" aria-atomic className="grid gap-3">
+          <p className="font-display text-4xl leading-[0.95] font-black uppercase italic tabular-nums md:text-5xl">
+            {headline}
+          </p>
+          <p
+            className={isNext ? "text-lg font-medium" : "text-muted-foreground"}
+          >
+            {detail}
+          </p>
+        </div>
+        <OpenNowBadge {...opening} className="self-start justify-self-start" />
       </section>
 
       <section aria-labelledby="queue-join" className={cardClass}>

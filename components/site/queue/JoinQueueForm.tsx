@@ -9,7 +9,7 @@ import { z } from "zod";
 import { Field } from "@/components/booking/Field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BookingError, data } from "@/lib/data";
+import { data } from "@/lib/data";
 import { formatPrice } from "@/lib/format";
 import { newWalkInSchema, type NewWalkIn, type Service } from "@/lib/types";
 import { rememberEntry } from "./queueData";
@@ -28,6 +28,8 @@ export function JoinQueueForm({
   onJoined: () => void;
 }) {
   const [problem, setProblem] = useState<string>();
+  // Stays locked after joining, until the queue reloads and replaces the form.
+  const [isJoined, setIsJoined] = useState(false);
   const {
     register,
     handleSubmit,
@@ -35,7 +37,7 @@ export function JoinQueueForm({
   } = useForm<NewWalkIn>({
     resolver: zodResolver(joinSchema),
     mode: "onTouched",
-    defaultValues: { name: "", serviceId: "" },
+    defaultValues: { name: "", serviceId: "", phone: "" },
   });
 
   async function join(values: NewWalkIn) {
@@ -43,10 +45,11 @@ export function JoinQueueForm({
     try {
       const entry = await data.joinQueue(values);
       rememberEntry(entry.id);
+      setIsJoined(true);
       onJoined();
     } catch (error) {
       setProblem(
-        error instanceof BookingError
+        error instanceof Error
           ? error.message
           : "We couldn't add you to the queue. Try again.",
       );
@@ -90,6 +93,24 @@ export function JoinQueueForm({
           </select>
         )}
       </Field>
+      <Field
+        id="queue-phone"
+        label="Mobile number"
+        isOptional
+        hint="We text you when you're next."
+        error={errors.phone?.message}
+      >
+        {(control) => (
+          <Input
+            {...control}
+            {...register("phone")}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            className={controlClass}
+          />
+        )}
+      </Field>
       {problem ? (
         <p role="alert" className="text-sm font-medium">
           {problem}
@@ -97,7 +118,7 @@ export function JoinQueueForm({
       ) : null}
       <Button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || isJoined}
         className="h-12 w-full text-base"
       >
         {isSubmitting ? (

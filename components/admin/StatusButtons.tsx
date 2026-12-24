@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { data } from "@/lib/data";
 import type { Booking, BookingStatus } from "@/lib/types";
 import { StatusLabel } from "./StatusLabel";
+import { dropUndo, undoToast } from "./undoToast";
 
 const ACTIONS = [
   { status: "arrived", label: "Arrived" },
@@ -33,13 +34,21 @@ export function StatusButtons({ booking, onUpdated }: StatusButtonsProps) {
     setStatus(booking.status);
   }
 
-  async function change(next: BookingStatus) {
+  async function change(next: BookingStatus, isUndo = false) {
     if (isPending) return;
     setIsPending(true);
     try {
       const updated = await data.updateBookingStatus(booking.id, next);
       setStatus(updated.status);
       onUpdated?.();
+      const label = ACTIONS.find((a) => a.status === next)?.label;
+      if (label && !isUndo)
+        undoToast(
+          booking.id,
+          `${booking.customerName}: ${label}`,
+          () => void change(status, true),
+        );
+      else dropUndo(booking.id);
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -70,7 +79,7 @@ export function StatusButtons({ booking, onUpdated }: StatusButtonsProps) {
                 key={action.status}
                 variant={isActive ? "default" : "outline"}
                 aria-pressed={isActive}
-                className="h-11 min-w-20 flex-1 border-input px-3"
+                className="h-11 min-w-16 flex-1 border-input px-2"
                 onClick={() => change(isActive ? "confirmed" : action.status)}
               >
                 {action.label}
